@@ -1,0 +1,30 @@
+name: Publish Metro v1.1.238
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-238.yml]
+permissions:
+  contents: write
+env:
+  NOTES: |-
+    • Giảm hiệu ứng chồng khi mở Trung tâm từ Cài đặt, giảm thao tác lặp khi đọc thông báo.
+    • Giới hạn thời tiết đầu bảng ở một dòng và lọc thêm thông báo dịch vụ nền Android, HyperOS.
+    • Sao lưu và khôi phục tùy chỉnh Trung tâm, nút nhanh, danh sách ứng dụng và chế độ tự kiểm tra cập nhật. ZIP cũ giữ các thiết lập còn thiếu.
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.238.apk
+          for part in 069ac36f529b1121e443bf596602669c8cc484bd a6127ad69d6d6e071c2567d5f27b48dbf885edff eb05c70fd2c4799535fabaeac0f2706cd7e64dfa 3f56c06609db00b53dedc19188bb2af8591d179d 8e50e05011e5ae0481def3a78deb4d9d83397aeb 7a672132a45f49aad47fffacb6a8665704ad1a5c b3c93e939606ce27809d92b269cd2162adb8893d 89bf1a7f056e0660dc350ecb3fcf801e30a38e5e d919c7860f13dd762154d011f0742c77c2848b30 612fc913ef380f53c7c38c1f37346191bd6fff61 e3779d2bc58957971d315b6f6f644b42f0fad456; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "cc817e5967a712630a2f4c990246deb385fa2308d2ee7e2828fc2eada678cac9  $apk" | sha256sum -c
+          jq -n --arg notes "$NOTES" --arg version '1.1.238' --arg name "$apk" --argjson size "$(stat -c %s "$apk")" --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" '{version:$version,name:$name,size:$size,sha256:$sha256,notes:$notes}' > metro-update.json
+          test "$(wc -c < metro-update.json)" -le 4096
+          echo '0a95b59907bcd3557dfe1ec563470cee9f626f02991214b92582a052be93c77e  metro-update.json' | sha256sum -c
+          gh release create v1.1.238 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.238' --notes "$NOTES" --latest
