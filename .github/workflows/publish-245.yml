@@ -1,0 +1,30 @@
+name: Publish Metro v1.1.245
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-245.yml]
+permissions:
+  contents: write
+env:
+  NOTES: |-
+    • Đếm ngược dùng lịch Metro và giờ 24 giờ, tên sự kiện tối đa 15 ký tự kể cả khoảng trắng.
+    • Ô Mạng hiển thị tốc độ và dung lượng theo KB, MB, GB với hệ thập phân.
+    • ZIP ghi nhận các thiết lập được hỗ trợ để giữ tùy chọn mới khi khôi phục bản cũ.
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.245.apk
+          for part in abc2b1d5b258bf1e64db70ae8b8caa75e4620422 0be492b8b1a233acbf40e9b11d7051a9c334c830 65b75932b9593a7581d9adc5e14b7f51bc48e7c1 7844c82109bd3bc9b62eb0c53d246f0b3e864daa f8a231a5b118a1db9ef3d308aba7fcd39162968e 799fb7e3dbe1e3c3c19f0052261eb5a24a41ba6b d1efefda805d437f7cd65251078cead21e55f3bc 194266eb335298f3caf51c8c56179e7e475a47a1 c2cea408a9b4220ac5411047ffe8ef5b17c0d96b 71fa465497f6de2027db707b40a0ce8cf15f3cdc 762c0d95cf7721d318724cbfeb91b012259e6a12; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "45b4b0a57eef09f5a7467bad7fbbd0ad9ff813338e6a448b5bdd227249a4c157  $apk" | sha256sum -c
+          jq -n --arg notes "$NOTES" --arg version '1.1.245' --arg name "$apk" --argjson size "$(stat -c %s "$apk")" --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" '{version:$version,name:$name,size:$size,sha256:$sha256,notes:$notes}' > metro-update.json
+          test "$(wc -c < metro-update.json)" -le 4096
+          echo '0da856e3e5a86bb133b263b7e64f576faeb6eab1997fe4281ecf9e79d24bfed6  metro-update.json' | sha256sum -c
+          gh release create v1.1.245 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.245' --notes "$NOTES" --latest
