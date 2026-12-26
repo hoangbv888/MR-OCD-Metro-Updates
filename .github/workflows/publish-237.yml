@@ -1,0 +1,30 @@
+name: Publish Metro v1.1.237
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-237.yml]
+permissions:
+  contents: write
+env:
+  NOTES: |-
+    • Thêm biểu tượng Metro cho sáu mục Trung tâm. Hướng dẫn thanh kéo chỉ hiện dưới Mở Trung tâm khi bật.
+    • Căn đều Nút nhanh và Ứng dụng được phép, thêm biểu tượng cộng trừ, đặt Mặc định và Lưu bố cục cùng hàng.
+    • Giảm nhấp nháy khi quay lại Cài đặt và đồng bộ trạng thái thanh kéo, quyền thông báo.
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.237.apk
+          for part in c4a548bb779481b860c6381f40a1834540e7eb1a 8baa2b9b0063e7727f1d2684e1ffecbf731cd78a 360dd5e5611b19b6af148b61eb5b71244402566e 749e9c3c56423f9a89981a542a3132c4f7bf88b9 d32980e7ec2c37f90af64dafec5ea30aa9a9c950 3f125929a87e5fd950c8eced7369b7e5026181a4 a3a7f56f9934025220c0e06b91b006217ab89618 01b0877d622546985e09c7b66fcb88772f7f6d17 4a94ff4e11247f61e4c60ec5e865b3fe73240bd5 96997de09ed7f9ea1933bd92ab1114aed51e3ced bb80489850220a609e8e7f57676bc6a39111ac01; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "e142880638a1362f22e4092dfe339a9c057ed875dcebbff5744ded7a30ecb677  $apk" | sha256sum -c
+          jq -n --arg notes "$NOTES" --arg version '1.1.237' --arg name "$apk" --argjson size "$(stat -c %s "$apk")" --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" '{version:$version,name:$name,size:$size,sha256:$sha256,notes:$notes}' > metro-update.json
+          test "$(wc -c < metro-update.json)" -le 4096
+          echo 'd2e7a0b46ecef8e5268e6b4dbba4ce4d707a09d03968b7af21bc13f027799053  metro-update.json' | sha256sum -c
+          gh release create v1.1.237 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.237' --notes "$NOTES" --latest
