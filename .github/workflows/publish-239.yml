@@ -1,0 +1,30 @@
+name: Publish Metro v1.1.239
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-239.yml]
+permissions:
+  contents: write
+env:
+  NOTES: |-
+    • Sửa luồng chụp màn hình sau khi xác nhận quyền, ẩn thanh kéo lúc chụp và lưu ảnh vào Pictures/Metro trên Android 10 trở lên.
+    • Chuyển việc đọc thông báo và tải biểu tượng sang luồng nền để giảm giật khi mở Trung tâm.
+    • Thu gọn cửa sổ cập nhật, thêm khung ghi chú cuộn riêng và đặt Cập nhật, Để sau cùng hàng.
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.239.apk
+          for part in a7d605cf4b5428daeb0aac67fce731999272d82f 8a08bc469569c8a5ede1a854a0adc6877598670f 3a2564f0ac274e609fc22733523ffb5579f2d441 f58e812285ecff3fde72fb65b6345a3e14b5baf5 d2409443603f19fb02c9a28eff35747d92fd5964 ff00e14f1f7cb2dc981f87fe881f4dadc324f69b 5016711840a8fb7906df9cdef968c0fc737bc246 08614504a7ee8849f8e68ed7fc89d43831e0e0e1 7a9166e5441b1788b0d4b22706bccc761257dbfb 37525e84f6a50f712aa136cf6e91b1dcaa2fa022 bd1b5d4626dcf67ad270a2fcd27d4c7eaaf22671; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "13f5dd73b52f876c1b4b497e5bd60ac4a2172ce07e62531f6aa7b7dcf223a36b  $apk" | sha256sum -c
+          jq -n --arg notes "$NOTES" --arg version '1.1.239' --arg name "$apk" --argjson size "$(stat -c %s "$apk")" --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" '{version:$version,name:$name,size:$size,sha256:$sha256,notes:$notes}' > metro-update.json
+          test "$(wc -c < metro-update.json)" -le 4096
+          echo '8a32a33d489391db134f72dbb251737bef13e06b7ef73ee5ce669cf463970eb8  metro-update.json' | sha256sum -c
+          gh release create v1.1.239 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.239' --notes "$NOTES" --latest
