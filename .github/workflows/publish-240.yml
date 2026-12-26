@@ -1,0 +1,30 @@
+name: Publish Metro v1.1.240
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-240.yml]
+permissions:
+  contents: write
+env:
+  NOTES: |-
+    • Thêm cách chụp bằng lệnh hệ thống trên Android 9 trở lên. Bật Chụp màn hình Metro trong Trợ năng để dùng.
+    • Chạm để chụp sau khi bảng đóng. Android lưu ảnh, dịch vụ không đọc nội dung cửa sổ.
+    • Nhấn giữ để đổi cách chụp. Chụp một lần vẫn dùng hộp xác nhận chia sẻ màn hình của Android.
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.240.apk
+          for part in 9fe6a8cb3d0f7319f5c7d2be55b398c9395ea9a7 32ed27734209d9e9264e0e3f9079d1fae89c4382 8447401185b923f542cac8a10daebcaf987b48c4 df81990d7f0168bc6d6d0677bedc9adc25f57ce5 b324a50256a2ea5569722001490242131e843f8b 26204e206ff2074f97b52709276843698f6abad1 21a6ae5e2261cf6643701a2753c90f6a85472310 860b95da0b9a3fca3ab59222a1666f02ecea1a87 b7a9727db0697310053a1016beed62309fbb25be 1861890c72d56ce302ae7ea060a22a9699e371c1 59e0400762f8647c328910e3cd2c8d3cada055f2; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "346e02ec4504db73b004f7c718bc530763b792ad52b467d207ba4560aa4ef820  $apk" | sha256sum -c
+          jq -n --arg notes "$NOTES" --arg version '1.1.240' --arg name "$apk" --argjson size "$(stat -c %s "$apk")" --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" '{version:$version,name:$name,size:$size,sha256:$sha256,notes:$notes}' > metro-update.json
+          test "$(wc -c < metro-update.json)" -le 4096
+          echo '1551574449c300824bee4c4da47144bd8650f82b9b9f5190ffe9a4ffab5039c6  metro-update.json' | sha256sum -c
+          gh release create v1.1.240 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.240' --notes "$NOTES" --latest
