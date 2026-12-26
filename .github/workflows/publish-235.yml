@@ -1,0 +1,30 @@
+name: Publish Metro v1.1.235
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-235.yml]
+permissions:
+  contents: write
+env:
+  NOTES: |-
+    • Sắp xếp 14 nút nhanh, thêm đèn pin, xoay, điểm phát, chế độ tối, máy tính và chụp màn hình.
+    • Vuốt xóa, thu gọn nhóm, xem biểu tượng và lọc ứng dụng. Chỉnh nền, thanh kéo, ngày giờ, pin và thời tiết từ thông báo.
+    • Live Tiles đếm thông báo Zalo, Messenger, Facebook, cuộc gọi nhỡ và SMS chưa đọc. Quyền đọc SMS và nhật ký cuộc gọi là tùy chọn.
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.235.apk
+          for part in 7a5868847e4c7cef7b71d4bf7742ba1fa1f15ab5 91f36c50e22f0d0f038e915a1ecad31514f65c76 1223fa457f05167c6fbb935c05f4f3afb805d0b8 bd8788f21e04fb7e8a1e7126e0f0e26a6eb23dc9 f24a1e0bb5cc89655411580ac0b32ac453ae5b5c 17023f9f35564defcdf8edcaae8afcf2813eafff bcce93b5b0fce01494d144bf33658923a7866d6c d692cf12e7d204c1f1664942418c0583d39cdafd 9295e940ed4200686bc0dade5b57b387ed094e49 a237ebc120a1e456be0376df90fcc09b5fc444c3 a4d7a207a17a0410d3030527b985e3b0c063ee8d; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "4829cf15ffcf8248025d23be3849851d71b2a439744fd5ce927b0c59dec16d72  $apk" | sha256sum -c
+          jq -n --arg notes "$NOTES" --arg version '1.1.235' --arg name "$apk" --argjson size "$(stat -c %s "$apk")" --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" '{version:$version,name:$name,size:$size,sha256:$sha256,notes:$notes}' > metro-update.json
+          test "$(wc -c < metro-update.json)" -le 4096
+          echo '3a45b013102c35be09494eed846e28b1af2c1dabe77cf47236604389d8aa4610  metro-update.json' | sha256sum -c
+          gh release create v1.1.235 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.235' --notes "$NOTES" --latest
