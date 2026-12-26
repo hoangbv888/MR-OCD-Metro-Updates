@@ -1,0 +1,30 @@
+name: Publish Metro v1.1.236
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-236.yml]
+permissions:
+  contents: write
+env:
+  NOTES: |-
+    • Quay lại đúng cửa sổ Trung tâm sau khi xem bảng, mở cài đặt Android hoặc cấp quyền đếm, giữ các thay đổi chưa áp dụng.
+    • Nhóm nút điều khiển riêng phía trên quyền thông báo và thông tin ứng dụng.
+    • Căn đều các cặp nút, thêm biểu tượng ngày giờ, pin, thời tiết và hai nút Mặc định, Áp dụng.
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.236.apk
+          for part in 9774e95f77103ef59ecfe611fd5171c98d391a47 fa260b6de117d5c6c932b781826966ba71a42fdf c66ab2cdf5b751cb8a5204a6330580d3a0aacd34 629cc3c1e8ccd2b894fe43aac29017fa5206a204 c07064ba032e2ee0c9b3160dc6a8834915cbaea9 d8ac6fabedb7bbe998ad6da67f58446a7bd86e54 466c103bc1a703ef00d5351b9e75cc2d997da94b d9cb00b7546b9555f8d6cd8f4050689883d9710b 5d6d1a756b468b9f523ba596808c35a134e7b3e0 9b0dd5f2da221d283f6ae24553f233f76b7726ec 03eee3ec8ad256827784507e4bdd99f4b8e8e7ce; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "0256dac61d8299d03c9855df0e45d425bc417eb9576499425d598386c88618e5  $apk" | sha256sum -c
+          jq -n --arg notes "$NOTES" --arg version '1.1.236' --arg name "$apk" --argjson size "$(stat -c %s "$apk")" --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" '{version:$version,name:$name,size:$size,sha256:$sha256,notes:$notes}' > metro-update.json
+          test "$(wc -c < metro-update.json)" -le 4096
+          echo 'e91a1b8121bfe34df15e52c70a3c2b9c0dd82ee51266e9d406c361e7a522dd83  metro-update.json' | sha256sum -c
+          gh release create v1.1.236 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.236' --notes "$NOTES" --latest
