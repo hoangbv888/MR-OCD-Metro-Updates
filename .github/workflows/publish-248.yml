@@ -1,0 +1,30 @@
+name: Publish Metro v1.1.248
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-248.yml]
+permissions:
+  contents: write
+env:
+  NOTES: |-
+    • Live Tiles 2.0 cho ô vừa và rộng, tùy chỉnh thời gian lật từ 5 đến 30 giây.
+    • Hiển thị nội dung từ thông báo cuộc gọi nhỡ, tin nhắn, Zalo, Messenger, Facebook, thời tiết, lịch và nhạc khi có dữ liệu.
+    • Xem trước mặc định tắt. Không lưu lịch sử, bỏ qua ứng dụng ẩn, khóa hoặc bị chặn.
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.248.apk
+          for part in c2c54a36bb8a2ab65c809ef01c991b07df519ba0 7f2727771a7290c708d9ae8aa764fe0b2309e0b7 5c72362ad7b74d7a0a2b6a77e86c1b18c35d3b7a 55084dcc45d12f91bf02386cb3c212243ed83ccc d25800f5ea6f70b965abb8cf99a2d3ede5e0d234 da39a58cc2edff8300b9a4cff741dc21b332740f 161075fda094d87b0850183676e632923572ee84 10e36bff7a3be9be664e723797ab8a6ed9320cd8 463a40e3dd0ab2082a99e84620a48e0350108d3c 35b22267716cc98aff1f507e3cef8abe1d93c001 f39f4b555e38c0d1e0472e87ab892c5a96c2b09d; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "11209e61beb073d1576948fb1b5d1c21d45d432d218002c271bad847669bb58a  $apk" | sha256sum -c
+          jq -n --arg notes "$NOTES" --arg version '1.1.248' --arg name "$apk" --argjson size "$(stat -c %s "$apk")" --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" '{version:$version,name:$name,size:$size,sha256:$sha256,notes:$notes}' > metro-update.json
+          test "$(wc -c < metro-update.json)" -le 4096
+          echo '0df850bd3699b94557f676c7e6f390368c900abdd20378e5a41f1d594f178c31  metro-update.json' | sha256sum -c
+          gh release create v1.1.248 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.248' --notes "$NOTES" --latest
