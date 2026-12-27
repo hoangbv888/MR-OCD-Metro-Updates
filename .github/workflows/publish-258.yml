@@ -1,0 +1,29 @@
+name: Publish Metro v1.1.258
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-258.yml]
+permissions:
+  contents: write
+env:
+  NOTES: |-
+    • Đồng bộ Mặc định và Áp dụng. Giảm nhấp nháy khi chỉnh cấu hình.
+    • Album ảnh dạng băng chuyền có nút chuyển ảnh, bộ đếm và chấm vị trí.
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.258.apk
+          for part in 3ef0717782a885c8380d8fb7901e3101c3cdc650 9c22a8ae801b238c5e1f9a93e458e6683c995d99 0d33ce0abb5e2f3d6e5729fe2821865e8efdb1f4 c101c95c363622288622924f2f13a8a24cdf2dac 12462eae388f0709946b5c205cf1449cb9161dc1 8340db7c23385c668f2a075f9b9d24f5c8e71678 c76f7690a367e8b2bd1c7a82d72c17eef446db7b 0fcd9cf278844d2e0d2b5b02edb0fa74e815b879 d229429dfdd69aa73656777066902b82f4086bde a366b9a67b1ca11cd9e1507bf99a5f042bc8ee23 a0668c0ec0ab46b0bb8c1e1b9fff8279251e4078; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "3d73dbbd76772bedca5a4ad5e57b8f1dfddbb4e15f014f37e3489386578d9efe  $apk" | sha256sum -c
+          jq -n --arg notes "$NOTES" --arg version '1.1.258' --arg name "$apk" --argjson size "$(stat -c %s "$apk")" --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" '{version:$version,name:$name,size:$size,sha256:$sha256,notes:$notes}' > metro-update.json
+          test "$(wc -c < metro-update.json)" -le 4096
+          echo 'b2dbd3807e9686bb167e36738f70b166de648787ef708b9c2a7687b5daaa8d8b  metro-update.json' | sha256sum -c
+          gh release create v1.1.258 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.258' --notes "$NOTES" --latest
