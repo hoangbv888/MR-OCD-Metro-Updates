@@ -1,0 +1,30 @@
+name: Publish Metro v1.1.249
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-249.yml]
+permissions:
+  contents: write
+env:
+  NOTES: |-
+    • Trung tâm thông báo Metro 2.0 có thanh âm lượng nhạc, chuông, báo thức và trạng thái kết nối.
+    • Vuốt ngang tiêu đề chỉnh sáng, vuốt lên để đóng. Nhấn giữ thông báo để quản lý ứng dụng.
+    • Tùy chọn 3–5 cột, kính mờ Acrylic và lịch sử cục bộ 24 giờ, tối đa 300 thông báo. Lịch sử mặc định tắt.
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.249.apk
+          for part in 7b481a2f8cdbdb44a0a43c8a943aa630b390fa1d 487981a072a948bacac4313163d3b04f9e6c5abc 6404a4497f7407556da31d2bc8fb8c2db3fac6ab bcc777e741d2e58206f69a99800ad32a1ad322c9 ea0be8bfbe03b69473c574287f9e5bdb77535c75 78fc7e502d85e650a714fae2448a42a3eafe2b8f ae9f62c2dca49ef55cb28276eee2016b8f745c63 d7609e5c387cd2d90ed662106d4b74fc8ecf23d3 0840df4ac61279c52a3d867f32321840a5d48809 b785a0063b57f259f507eeb2c7d2c341bddec17d 527196aeadb17aa6f331e19865911cef46ef4c01; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "1c4b9ad58ab06a1e12a27668755c05ad076feb127658f52bd44b8287cc2986c8  $apk" | sha256sum -c
+          jq -n --arg notes "$NOTES" --arg version '1.1.249' --arg name "$apk" --argjson size "$(stat -c %s "$apk")" --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" '{version:$version,name:$name,size:$size,sha256:$sha256,notes:$notes}' > metro-update.json
+          test "$(wc -c < metro-update.json)" -le 4096
+          echo '3cee6712eef9606c82480416dfec0e220355494189eeea5b7acbbc9cd427a87e  metro-update.json' | sha256sum -c
+          gh release create v1.1.249 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.249' --notes "$NOTES" --latest
