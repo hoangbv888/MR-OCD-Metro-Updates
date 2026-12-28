@@ -1,0 +1,32 @@
+name: Publish Metro v1.1.268
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-268.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.268.apk
+          for part in 7a32a05ed5c80412c429b755b31b71a88907b468 95b92a32d5c541403cf26aeb56bed6e6c5e00d76 147e5a7cd6b38f97ae74bb6f01f36116ce6e8ebe b5067ec488eec9c16f237a51cdd9599984cf23f5 7246c4b80b01e991cebcb8995110112d5349e85d 5582e7f4a82a8d6b69c99acdac53e7ad897cad44 039964dbd417d490d51f0df396403ea1c4aa3af2 83ab6f67d6af7b9eb133e9d4cb56ace7f7779d9d e34a8d0bd1efa0f0a694d3d1ce87a0411071b696 3fdf9ad3242200b81d314537c2bab88df2114575 d7c9ba8a6e766909f81a60f61886581f8f98340a aef07ce68c9a4ba95e7d787a316b8314198891d8; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "ca9586abc2f08fc863329aec314310fb5271a108945b14b1a2b0bd008dbe2555  $apk" | sha256sum -c
+          cat > metro-update.json <<'EOF'
+          {
+            "version": "1.1.268",
+            "name": "MR_OCD_Metro_Launcher_v1.1.268.apk",
+            "size": 8022300,
+            "sha256": "ca9586abc2f08fc863329aec314310fb5271a108945b14b1a2b0bd008dbe2555",
+            "notes": "• Thêm lịch mỗi 8 giờ, đồng bộ tệp Google Drive đã chọn và giữ các lựa chọn ngày, tuần.\n• Sắp xếp lại Sao lưu và khôi phục, thêm Mặc định và Áp dụng, giữ cửa sổ khi chọn lịch.\n• Dùng chung quy trình tạo ZIP, phân biệt nơi lưu và kiểm tra đúng widget khi liên kết lại."
+          }
+          EOF
+          echo 'ff5eb6e82183f1d5aeccb2e009c0877403f466e2271294942bccd210dd285b19  metro-update.json' | sha256sum -c
+          gh release create v1.1.268 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.268' --notes "$(jq -r .notes metro-update.json)" --latest
