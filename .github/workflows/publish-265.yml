@@ -1,0 +1,32 @@
+name: Publish Metro v1.1.265
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-265.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.265.apk
+          for part in da49ba59b87382560e78c489530c682ed79df357 9e84f0e53002044abd4941ded77925e8ddaed1d2 464991fba53cd12d964a8ff7582efd3f5f1efc8e be940fe04ef32f4965c36559be0cef2fdaf684d1 6ae99c4230879f063dd734a5e6a8f2d2e7628a6d a3b48263fb0b9dad2450b35e017b937c39191e0a d6d1741b0706288b1964089de1cdfeaa4bf8c61b 26f071462fe6c40e576df9a32bc1912c2cd61d99 6b71f291c58e6688d29ed7471d49c622829c6f48 d86962fd380621a7f22d9ea846b7091a7e490d1e dde3ce16ef1b67fb0cbb433ce16b22a60e82a5ed f0aa6d346b54e136f3f2449f0e0c34418c312a37; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "67a52959178c71c1e7aceac5bb90f37e6e80f08a547a794c58a5b023e2f1b799  $apk" | sha256sum -c
+          cat > metro-update.json <<'EOF'
+          {
+            "version": "1.1.265",
+            "name": "MR_OCD_Metro_Launcher_v1.1.265.apk",
+            "size": 8009564,
+            "sha256": "67a52959178c71c1e7aceac5bb90f37e6e80f08a547a794c58a5b023e2f1b799",
+            "notes": "• Gộp widget theo ứng dụng trong bản xem trước. So sánh và chọn từng phần để khôi phục.\n• Thêm sao lưu theo lịch vào tệp Google Drive, mã hóa ZIP bằng mật khẩu, đặt tên, ghi chú và ghim bản trên máy.\n• Cho phép chọn thêm ghi chú, album ảnh xem trước và liên hệ gọi nhanh."
+          }
+          EOF
+          echo 'ae1c236be4defa30f50b051131ced35ddd748d1ff4b6f0f5bd7a2177ebb796cc  metro-update.json' | sha256sum -c
+          gh release create v1.1.265 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.265' --notes "$(jq -r .notes metro-update.json)" --latest
