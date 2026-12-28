@@ -1,0 +1,32 @@
+name: Publish Metro v1.1.282
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-282.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.282.apk
+          for part in 53a83da6b62fdb22ed89a61dd4ffbd1bef3af135 de167ed5121f2e11f369872cd092b7daa70dbdf5 9bb20f5af726336a77ed6b5e44bd087ac2acfca1 ae49bba6cd73e104d20719ecb288f708646c4c21 3383683cd5709c72afdca104bcafc83223837a02 b2e4b3b79d4d8830bdaf1898b218aa3dc8920d11 4617358deda4f50cf9e5217a9ee9aa1855d97504 0f61afcd568f95c0d9d7c6b15790052dbebd4397 ce962e61db48ff833e812d9fdaaee8485b307634 315806959bb28d2a1b8514f1bb8d12c59453513c 99a0f07e986cc92b5259820b1e263113da8a48c7 b88504ed5c7c9210b4441392ad3647d44783193d; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "b72e65fe6a2a35a96e374685cda19eef92900476d1100bd55d50c6552fd2cf73  $apk" | sha256sum -c
+          cat > metro-update.json <<'EOF'
+          {
+            "version": "1.1.282",
+            "name": "MR_OCD_Metro_Launcher_v1.1.282.apk",
+            "size": 8077845,
+            "sha256": "b72e65fe6a2a35a96e374685cda19eef92900476d1100bd55d50c6552fd2cf73",
+            "notes": "• Metro Dashboard có 10 mục với lưới hai cột, tổng quan thiết bị và trang quản lý Launcher.\n• Thêm thống kê ứng dụng, mạng, pin, bộ nhớ, bảo mật và sức khỏe số. Quét thư mục do bạn chọn.\n• Lịch sử trong phiên và gợi ý tập trung. Một số thống kê phụ thuộc quyền và phiên bản Android."
+          }
+          EOF
+          echo '3b2f7c1e3ee62f2417a0ac3ebf14178649ca4330faad27f1f4a231acaeb72cf8  metro-update.json' | sha256sum -c
+          gh release create v1.1.282 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.282' --notes "$(jq -r .notes metro-update.json)" --latest
