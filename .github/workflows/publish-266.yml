@@ -1,0 +1,32 @@
+name: Publish Metro v1.1.266
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-266.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.266.apk
+          for part in 3c3df8dbf89d55f052a1e8ca4f1f12280a14bc72 298bd3f4a9fa7377f07214ca1cd91efae00c5393 292f5cd83bfaa0e7d9f7638407e5991d0a61f9b4 52dcf32b7064f784beb09757d2046bbe70642e92 755d5c1395f37163d06636b765ca9bd9e09299d6 734dddbb70481108d70d31d7429a2c835a3da50a b395445da6e71707749eb51339be4e1bc7128131 0ffa13dc94b6e76c5bb0a060be50d16670b329dc 72577798d6e7b27189e44d6caf10977aad5b80a2 67bdd8319b21ff7c56f657613402e68b0516cf10 faa865127493e97a36b6aff67ce83c91e216c143 aef2bfbf1189e059884167a1c8bc73281b30b046; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "5b5c32b9be2b909398a29eaf213c228bf03fa8511b300b91b9166ea94ba40576  $apk" | sha256sum -c
+          cat > metro-update.json <<'EOF'
+          {
+            "version": "1.1.266",
+            "name": "MR_OCD_Metro_Launcher_v1.1.266.apk",
+            "size": 8017756,
+            "sha256": "5b5c32b9be2b909398a29eaf213c228bf03fa8511b300b91b9166ea94ba40576",
+            "notes": "• Metro Dashboard trong Thông báo hiển thị RAM, bộ nhớ, pin, thời gian sử dụng và lượt mở ứng dụng.\n• Kiểm tra quyền, Widget, Live Tiles, hiệu năng Launcher và xuất báo cáo chẩn đoán.\n• Sửa khôi phục từng phần, giữ kiểu widget và đồng bộ thiết lập Live Tiles."
+          }
+          EOF
+          echo '3ba539056780a3e6e00b020a659495655d779ab69058fe97802c6cb445c2bc58  metro-update.json' | sha256sum -c
+          gh release create v1.1.266 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.266' --notes "$(jq -r .notes metro-update.json)" --latest
