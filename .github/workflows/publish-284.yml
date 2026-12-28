@@ -1,0 +1,32 @@
+name: Publish Metro v1.1.284
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-284.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.284.apk
+          for part in b50625c042ffd21e1278ba1117ff03ecc581c490 770f985102eedf6b6bb7c7abcf063ebf9e15daaa 82223ddd34acbf8f25ab1cf31b8cec96f25df8e1 481d7490f813f44f41de5df0ab83974283e60f2e 514e4f43b5c7a06ad7166b2a2a6100076893cf8f dd19d38a1bb5c2f696613cef5438cfbf66b07879 c802ed577a7482bff19ece6d28867cc0d9d1f390 0de9043fdd9acb0acc296891cc15b25b2c36de2b 1e1db690a7e2d06ed08e0562c0954e3960c74880 b2980ba525112c7d692368895896d4bd447be887 1d7814ee5a57ccd908bb9cffd9d677e4cf9178b6 859f84cdd229f5578420e3b194f831cfc807da8b; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "c6961c16e09cf6c328a1141a49912bbf44355a8951d22c0e7f211e15205b77c4  $apk" | sha256sum -c
+          cat > metro-update.json <<'EOF'
+          {
+            "version": "1.1.284",
+            "name": "MR_OCD_Metro_Launcher_v1.1.284.apk",
+            "size": 8077845,
+            "sha256": "c6961c16e09cf6c328a1141a49912bbf44355a8951d22c0e7f211e15205b77c4",
+            "notes": "• Ẩn tiêu đề và biểu tượng Thiết bị, giữ các thẻ thông số Metro Island.\n• Thu gọn Tùy chỉnh Metro Island và giảm nhấp nháy khi mở từ Cài đặt."
+          }
+          EOF
+          echo 'b182aa65fe80f8649202a9cfd1cc35b72b876215d1c00069a5026a17bef44306  metro-update.json' | sha256sum -c
+          gh release create v1.1.284 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.284' --notes "$(jq -r .notes metro-update.json)" --latest
