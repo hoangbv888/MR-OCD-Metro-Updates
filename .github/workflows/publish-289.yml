@@ -1,0 +1,32 @@
+name: Publish Metro v1.1.289
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-289.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify signed APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=MR_OCD_Metro_Launcher_v1.1.289.apk
+          for part in eed1e3d0ee031678aa5e1db6ae6fea3c9fa1b94a 88adb44783044494ded96d7c3eca4ee941af4418 b4f40ea2aacbcf797a8131f25a717772a2f78274 cf1e20d22b82eaca54575c4473d4800fa8512c8a f27c8c2e7b747f93f5cacc051fedd1325b402fe8 1ea2a1c00f550647c2d8be2f31b86c34e58f0e57 af617ff75721ec92407916a46f354eafecc8f6b7 6166dfb6cddcc5bf2081e362f8b842c5be61419a 44ff2a734e26d78ef17f6d7718050d72959f90fa e40d8a5a4044c04cd74013dedf7569f5794d7d76 228170d73af1a9e6560ccc69394fc6a1e1b505b7 0fcfef7ff8d47beb885759eb249af35d334f68c1; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 -d
+          done > "$apk"
+          echo "b20cbd6ccd06b50c2a57af0b551073088b40fe8042a64215f7159dfbe7e43928  $apk" | sha256sum -c
+          cat > metro-update.json <<'EOF'
+          {
+            "version": "1.1.289",
+            "name": "MR_OCD_Metro_Launcher_v1.1.289.apk",
+            "size": 8095126,
+            "sha256": "b20cbd6ccd06b50c2a57af0b551073088b40fe8042a64215f7159dfbe7e43928",
+            "notes": "• Sửa cảnh báo Giật lag khi Start vẫn giữ nhịp 120 FPS trên màn hình 120 Hz.\n• Tách thời gian xử lý khỏi nhịp khung hình trong Metro Dashboard và nhật ký."
+          }
+          EOF
+          echo 'c23a3c6ceeb0dc01d08d13497ed3e307309d89f795bfd99aed8a346e7d19312f  metro-update.json' | sha256sum -c
+          gh release create v1.1.289 "$apk" metro-update.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MR OCD Metro Launcher v1.1.289' --notes "$(jq -r .notes metro-update.json)" --latest
